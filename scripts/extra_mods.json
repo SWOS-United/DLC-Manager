@@ -42,11 +42,11 @@
   "targets": [
    "sdl"
   ],
-  "about": "Redhair's Component System from 2005, revived and reworked: orange goal nets, coaching zones, a redrawn training ground and its ambience, each switched on and off on its own -- now it lives up to its name. Original PC and Amiga pitches only.",
+  "about": "Redhair's Component System from 2005, revived and reworked: orange goal nets, coaching zones, a redrawn training ground and its ambience, each switched on and off on its own -- now it lives up to its name. Original pitches only (MATCH GRAPHICS OCS/ECS and PC/AGA), not with 2020/DLC.",
   "slug": "component-system",
   "url": "http://www.sensiblesoccer.de/swos2020/dlc/swosutd/addons/component-system.zip",
-  "sha256": "d1830d9a168597667e2454d13e4e3b5547f1cc76e3aa1d6b1b94637e951d9184",
-  "size": 746944,
+  "sha256": "0d65869060d92b4a5dcc7cf350a045b748815a1337d04353b61acc1e4f4ff45c",
+  "size": 716691,
   "category": "addons"
  }
 ]
