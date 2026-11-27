@@ -254,6 +254,11 @@ function(swos_add_app target)
         if(TARGET SDL2::SDL2main)
             target_link_libraries(${target} PRIVATE SDL2::SDL2main)
         endif()
+        # A static Slint (built from source, no slint_cpp-shared) brings Rust's standard library,
+        # which calls ntdll (NtReadFile, NtCreateFile, ...) and does not name it: LNK2019 without.
+        if(NOT TARGET slint_cpp-shared)
+            target_link_libraries(${target} PRIVATE ntdll)
+        endif()
         if(TARGET slint_cpp-shared)
             add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
