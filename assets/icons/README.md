@@ -62,6 +62,7 @@ palette like the chrome above.
 | `tmusic.svg` | Title Music | Iconoir solid `music-note` |
 | `cutscenes.svg` | Cutscenes | Tabler `video` |
 | `pitchmaps.svg` | Pitch Maps | Tabler `grid-pattern` |
+| `addons.svg` | Add-ons | a puzzle piece, drawn for it (24x24, `currentColor`) |
 
 ## List flags — `flags.png`
 

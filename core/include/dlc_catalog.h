@@ -53,6 +53,7 @@ enum class DlcType {
     // Not SWOS 2020's: only ever mods from the mod index (is_mod_only_type).
     Cutscenes,
     PitchMaps,
+    Addons,      // mods that add to the game and set nothing when turned on (Component System)
 };
 
 // Wire/directory name, e.g. "pitch", "sprite_ball". Note BackgroundImage is

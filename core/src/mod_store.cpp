@@ -249,8 +249,10 @@ bool turn_mod_on(const std::string &base_dir, const DlcEntry &mod, DlcType categ
         const std::string midi = path_join(path_join(path_join(mods_root(base_dir), mod.slug),
                                                      "sound_dos"), title ? "title.xmi" : "menu.xmi");
         ini.write_string("audio", "music", "pc");
+        // (the title's: "cd" is a DLC's title.mp3 -- "mp3" was it before SWOS United's own
+        //  title track, and is that track now: [audio] title_music, docs/MENUS.md)
         ini.write_string("audio", title ? "title_music" : "menu_music",
-                         file_exists(midi) ? "midi" : "mp3");
+                         file_exists(midi) ? "midi" : title ? "cd" : "mp3");
         break;
     }
     default: return true;

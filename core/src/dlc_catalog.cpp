@@ -31,7 +31,7 @@ struct TypeInfo {
 // Ids, defaults and the _Enabled flags are exactly what loadCurrentFromIni
 // used. "bgi2" is deliberate: the Delphi code moved background images to a
 // second-generation layout and the directory name went with it.
-constexpr std::array<TypeInfo, 19> kTypes{{
+constexpr std::array<TypeInfo, 20> kTypes{{
     {DlcType::TeamDb, "teamdb", "Team Database", PreviewKind::Image,
      "1996/97 - Original Amiga / PC DOS", true, false},
     {DlcType::Pitch, "pitch", "Pitch", PreviewKind::Image, "2020 - Official 2021", false, false},
@@ -67,6 +67,9 @@ constexpr std::array<TypeInfo, 19> kTypes{{
     // format: data for its pitchmaps mod, not mods (mod_store.h, "Pitch maps").
     {DlcType::Cutscenes, "cutscenes", "Cutscenes", PreviewKind::None, "", false, false},
     {DlcType::PitchMaps, "pitchmaps", "Pitch Maps", PreviewKind::Image, "", false, false},
+    // Mods that add to the game -- graphics, sounds -- beside whatever else is on, and need no
+    // setting changed to be seen (a "pitch" would switch the game to SWOS 2020's graphics).
+    {DlcType::Addons, "addons", "Add-ons", PreviewKind::None, "", false, false},
 }};
 
 const TypeInfo &info_for(DlcType type)
@@ -278,7 +281,7 @@ bool is_sprite_type(DlcType type)
 
 bool is_mod_only_type(DlcType type)
 {
-    return type == DlcType::Cutscenes || type == DlcType::PitchMaps;
+    return type == DlcType::Cutscenes || type == DlcType::PitchMaps || type == DlcType::Addons;
 }
 
 const std::vector<DlcType> &all_dlc_types()

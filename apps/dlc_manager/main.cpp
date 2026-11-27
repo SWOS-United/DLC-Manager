@@ -63,7 +63,7 @@ const std::vector<CategoryGroup> &category_groups()
     static const std::vector<CategoryGroup> groups = {
             {"CONTENT",
              {DlcType::TeamDb, DlcType::Cup, DlcType::Pitch, DlcType::PitchMaps,
-              DlcType::BackgroundImage, DlcType::Cutscenes}},
+              DlcType::BackgroundImage, DlcType::Cutscenes, DlcType::Addons}},
             {"AUDIO",
              {DlcType::Commentary, DlcType::Fx, DlcType::TitleMusic, DlcType::MenuMusic}},
             {"SPRITES",
@@ -97,6 +97,7 @@ CategoryIcon icon_for(const DlcIcons &icons, swos::DlcType type)
     case swos::DlcType::MenuMusic:        return {icons.get_mmusic(), true};
     case swos::DlcType::Cutscenes:        return {icons.get_cutscenes(), true};
     case swos::DlcType::PitchMaps:        return {icons.get_pitchmaps(), true};
+    case swos::DlcType::Addons:           return {icons.get_addons(), true};
 
     // Full-colour SWOS artwork from here down.
     case swos::DlcType::SpriteGoalNet:    return {icons.get_sprite_goalnet(), false};
