@@ -101,6 +101,7 @@ struct DlcEntry {
     std::string changes;          // cosmetic, data, modes, ...
     std::string about;
     std::string url, sha256;
+    std::string preview;          // a picture's URL ("preview" in the index): shown before the download
     long long size = 0;
     bool offline_only = false;    // "online": false
     bool on = false;              // named in SWOS.ini [mods] enabled

@@ -96,6 +96,7 @@ DlcEntry entry_from(const JsonValue &v)
     e.offline_only = v.has("online") && !v["online"].boolean(true);
     e.url = v["url"].str();
     e.sha256 = v["sha256"].str();
+    e.preview = v["preview"].str();
     e.size = static_cast<long long>(v["size"].num(0));
     return e;
 }

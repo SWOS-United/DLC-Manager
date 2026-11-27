@@ -33,12 +33,14 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <functional>
 #include <initializer_list>
 #include <cstdio>
 #include <memory>
 #include <string>
 #include <thread>
 #include <vector>
+#include <set>
 
 namespace {
 
@@ -624,6 +626,28 @@ int main(int argc, char *argv[])
                 std::make_shared<slint::VectorModel<DlcCategory>>(std::move(rows)));
     };
 
+    // A mod's preview before it is downloaded: the picture its index entry names ("preview"),
+    // fetched as the mod is chosen and kept in temp/previews/ -- named by its URL, so a new
+    // picture is fetched again. One at a time; one that failed is not asked for again this run.
+    swos::Download preview_fetch;
+    std::string preview_fetch_url;
+    std::set<std::string> preview_failed;
+    auto preview_cache = [&](const swos::DlcEntry &entry) {
+        std::string ext = ".png";
+        const auto dot = entry.preview.rfind('.');
+        if (dot != std::string::npos && entry.preview.size() - dot <= 5) {
+            ext = entry.preview.substr(dot);
+            std::transform(ext.begin(), ext.end(), ext.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".bmp") ext = ".png";
+        }
+        char hash[24];
+        std::snprintf(hash, sizeof hash, "%016llx",
+                      static_cast<unsigned long long>(std::hash<std::string>{}(entry.preview)));
+        return swos::path_join(swos::path_join(swos::path_join(current_catalog().base_dir(), "temp"), "previews"),
+                               entry.slug + "-" + hash + ext);
+    };
+
     auto refresh_detail = [&] {
         const swos::DlcEntry *entry = current_entry();
         model.set_row_selected(entry != nullptr);
@@ -670,7 +694,17 @@ int main(int argc, char *argv[])
         model.set_detail_status(shared(swos::dlc_status_label(entry->status)));
         model.set_detail_installed(entry->installed() && current_catalog().is_extracted(*entry));
 
-        const std::string image = preview_image_path(current_catalog(), *entry);
+        std::string image = preview_image_path(current_catalog(), *entry);
+        if (image.empty() && mods && !entry->preview.empty()) {     // (none of its own yet: the index's)
+            const std::string cached = preview_cache(*entry);
+            if (swos::file_exists(cached))
+                image = cached;
+            else if (preview_fetch_url != entry->preview && !preview_failed.count(entry->preview)) {
+                swos::ensure_directory(swos::parent_path(cached));
+                preview_fetch_url = entry->preview;
+                preview_fetch.start(entry->preview, cached);
+            }
+        }
         model.set_preview_image_available(!image.empty());
         if (!image.empty())
             model.set_preview_image(slint::Image::load_from_path(shared(image)));
@@ -1002,6 +1036,13 @@ int main(int argc, char *argv[])
                 }
                 set_status(message, !catalog_failures.empty());
             }
+        }
+
+        if (preview_fetch.finished()) {         // (a mod's preview arrived, or did not)
+            if (!preview_fetch.take_result().ok)
+                preview_failed.insert(preview_fetch_url);
+            preview_fetch_url.clear();
+            refresh_detail();
         }
 
         if (job.active()) {
