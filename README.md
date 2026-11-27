@@ -37,6 +37,11 @@ The manager lists SWOS United's mods, from
 2020's own packs instead. The index is OpenSWOS's
 `index.json` (its `docs/MODS.md` §10.1). Each mod is downloaded as a zip,
 checked against the index's sha256, and unpacked into the user folder's `mods/`.
+An entry may name a picture, `"preview": "<url>"`: shown before the mod is
+downloaded (kept in `temp/previews/`, by its URL -- a new picture needs a new
+URL), and after, while the mod brings none of its own in `images/`. Pixel art is
+best at the pane's size, 293 x 177 at 100 %: the software renderer scales a
+picture without averaging.
 **Turn on** adds it to `SWOS.ini`'s `[mods] enabled`, turns off the other mods of
 its slot (one pitch, one commentary, …), and makes the setting the game needs
 to use it: `[graphics] style = 2020` for a pitch, `[audio] style = pc` for
