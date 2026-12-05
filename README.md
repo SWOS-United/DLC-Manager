@@ -109,8 +109,8 @@ reads what the manager installs:
 
 | | |
 |---|---|
-| Windows | `%USERPROFILE%\Documents\SWOSUnited` |
-| macOS | `~/Library/Application Support/SWOSUnited` |
+| Windows | `%USERPROFILE%\Documents\SWOSU` (before: `SWOSUnited`, moved over once) |
+| macOS | `~/Library/Application Support/SWOSU` |
 | Linux | `~/.swosunited` |
 
 For OpenSWOS's own game (`SWOS` / `.swos`), configure with

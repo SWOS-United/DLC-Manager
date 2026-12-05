@@ -90,7 +90,7 @@ CMake configure step fails with a clear message if it is missing.
 | `-DSlint_DIR=<prefix>/lib/cmake/Slint` | use a Slint outside `third_party/slint` |
 | `-DSWOS_SLINT_ROOT=<prefix>` | same, given as the SDK root |
 | `-DCMAKE_BUILD_TYPE=Debug` | default is Release |
-| `-DSWOS_USER_DIR=SWOSUnited` | the player's folder on Windows and macOS (OpenSWOS's: `SWOS`) |
+| `-DSWOS_USER_DIR=SWOSU` | the player's folder on Windows and macOS (OpenSWOS's: `SWOS`) |
 | `-DSWOS_USER_DOT_DIR=.swosunited` | the player's folder on Linux (OpenSWOS's: `.swos`) |
 | `-DCMAKE_MSVC_RUNTIME_LIBRARY=...` | overrides the C runtime a static vcpkg triplet picks |
 

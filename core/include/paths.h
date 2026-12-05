@@ -22,8 +22,8 @@ std::string executable_dir();
 // manager and the game all agree on where a user's files live. Mirrors
 // swos_io.c in that project:
 //
-//   Windows  %USERPROFILE%\Documents\SWOSUnited
-//   macOS    ~/Library/Application Support/SWOSUnited
+//   Windows  %USERPROFILE%\Documents\SWOSU
+//   macOS    ~/Library/Application Support/SWOSU
 //   Linux    ~/.swosunited
 // (SWOS_USER_DIR / SWOS_USER_DOT_DIR, CMake options: OpenSWOS's own is SWOS / .swos)
 //

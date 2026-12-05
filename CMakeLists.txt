@@ -174,10 +174,13 @@ target_include_directories(swos-core PUBLIC core/include)
 # PROJECT_USER_DIR / PROJECT_USER_DOT_DIR there): Documents/<dir> on Windows,
 # ~/Library/Application Support/<dir> on macOS, ~/<dot dir> elsewhere. OpenSWOS's
 # own game uses SWOS / .swos.
-set(SWOS_USER_DIR "SWOSUnited" CACHE STRING "the player's folder on Windows and macOS")
+set(SWOS_USER_DIR "SWOSU" CACHE STRING "the player's folder on Windows and macOS")
 set(SWOS_USER_DOT_DIR ".swosunited" CACHE STRING "the player's folder on Linux, in the home folder")
+# Its name before (PROJECT_USER_DIR_OLD there): a folder by it is moved to SWOS_USER_DIR once.
+set(SWOS_USER_DIR_OLD "SWOSUnited" CACHE STRING "the player's folder's old name on Windows and macOS (empty: none)")
 target_compile_definitions(swos-core PUBLIC
-    SWOS_USER_DIR="${SWOS_USER_DIR}" SWOS_USER_DOT_DIR="${SWOS_USER_DOT_DIR}")
+    SWOS_USER_DIR="${SWOS_USER_DIR}" SWOS_USER_DOT_DIR="${SWOS_USER_DOT_DIR}"
+    SWOS_USER_DIR_OLD="${SWOS_USER_DIR_OLD}")
 target_link_libraries(swos-core
     PUBLIC Slint::Slint SDL2::SDL2 OpenGL::GL
     PRIVATE CURL::libcurl LibArchive::LibArchive)

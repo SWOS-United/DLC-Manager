@@ -65,6 +65,34 @@ std::string pref_path()
     return out;
 }
 
+// The player's folder by its old name (SWOS_USER_DIR_OLD, CMake option; empty: none): moved to
+// the new name once, when only the old one is there -- as the game does (swos_io.c
+// user_dir_moved), whichever starts first. Not movable (a file in it held open): the old one
+// stays the folder, so nothing the player has goes missing.
+[[maybe_unused]] std::string moved_from_old(const std::string &user)
+{
+#ifdef SWOS_USER_DIR_OLD
+    const std::string name = SWOS_USER_DIR, oldName = SWOS_USER_DIR_OLD;
+    if (oldName.empty() || oldName == name || user.size() < name.size() ||
+        user.compare(user.size() - name.size(), name.size(), name) != 0)
+        return user;
+    const std::string old = user.substr(0, user.size() - name.size()) + oldName;
+    std::error_code ec;
+    if (!fs::is_directory(old, ec) || fs::exists(user, ec))
+        return user;
+    fs::rename(old, user, ec);
+    if (!ec) {
+        std::fprintf(stderr, "[paths] the player's folder moved: %s -> %s\n", old.c_str(), user.c_str());
+        return user;
+    }
+    std::fprintf(stderr, "[paths] cannot move %s to %s (%s): staying with the old folder\n",
+                 old.c_str(), user.c_str(), ec.message().c_str());
+    return old;
+#else
+    return user;
+#endif
+}
+
 std::string resolve_user_dir()
 {
 #if defined(_WIN32)
@@ -73,11 +101,11 @@ std::string resolve_user_dir()
     if (const char *profile = std::getenv("USERPROFILE"); profile && *profile) {
         std::string out = std::string(profile) + "/Documents/" SWOS_USER_DIR;
         std::replace(out.begin(), out.end(), '\\', '/');
-        return out;
+        return moved_from_old(out);
     }
 #elif defined(__APPLE__)
     if (const char *home = std::getenv("HOME"); home && *home)
-        return std::string(home) + "/Library/Application Support/" SWOS_USER_DIR;
+        return moved_from_old(std::string(home) + "/Library/Application Support/" SWOS_USER_DIR);
 #else
     if (const char *home = std::getenv("HOME"); home && *home)
         return std::string(home) + "/" SWOS_USER_DOT_DIR;
