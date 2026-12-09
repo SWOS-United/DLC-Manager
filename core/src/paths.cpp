@@ -95,6 +95,22 @@ std::string pref_path()
 
 std::string resolve_user_dir()
 {
+#if !defined(__APPLE__)
+    // A portable copy (Windows, Linux): a folder `userdata` beside the game -- and so beside this
+    // program -- is the player's folder, as the game has it (src/swos_io.c portable_user_dir).
+    // The folder is the flag.
+    {
+        std::string portable = executable_dir();
+        std::replace(portable.begin(), portable.end(), '\\', '/');
+        while (portable.size() > 1 && portable.back() == '/') portable.pop_back();
+        portable += "/userdata";
+        std::error_code ec;
+        if (!portable.empty() && fs::is_directory(portable, ec)) {
+            std::fprintf(stderr, "[paths] portable: the player's folder is %s\n", portable.c_str());
+            return portable;
+        }
+    }
+#endif
 #if defined(_WIN32)
     // %USERPROFILE%\Documents\<SWOS_USER_DIR>. Forward slashes are fine for the CRT and
     // keep the rest of the path handling uniform.
