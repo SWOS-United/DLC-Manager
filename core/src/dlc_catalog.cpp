@@ -502,6 +502,8 @@ void DlcCatalog::merge()
             entry.status = (entry.server_version == entry.local_version) ? DlcStatus::Installed
                                                                         : DlcStatus::Update;
             entry.on = local->on;
+            entry.included = local->included;
+            if (local->included) entry.status = DlcStatus::Installed;   // (the game's: no update here)
             if (m_mods) entry.slug = local->slug;   // where it is, whatever the index calls it
         }
         m_entries.push_back(std::move(entry));
@@ -518,7 +520,7 @@ void DlcCatalog::merge()
         DlcEntry entry = local;
         entry.local_version = local.server_version;  // the local csv's version column
         entry.server_version = "-";
-        entry.status = DlcStatus::Removed;
+        entry.status = local.included ? DlcStatus::Installed : DlcStatus::Removed;
         m_entries.push_back(std::move(entry));
     }
 }
@@ -597,7 +599,8 @@ bool DlcCatalog::remove(const std::string &title)
     if (m_mods) {
         const DlcEntry gone = *entry;
         const bool off = m_type == DlcType::PitchMaps ? turn_pitch_map_off(m_base_dir, gone.uuid)
-                         : m_type == DlcType::TeamDb  ? turn_team_database_off(m_base_dir, gone.slug)
+                         : m_type == DlcType::TeamDb  ? (gone.included ||   // (the game's copy stays chosen)
+                                                         turn_team_database_off(m_base_dir, gone.slug))
                                                       : turn_mod_off(m_base_dir, gone.slug);
         const bool deleted = remove_directory(install_dir(gone));
         remove_file(package_path(gone, false));
@@ -691,6 +694,17 @@ void DlcCatalog::set_mods(std::vector<DlcEntry> server, std::vector<DlcEntry> in
         const std::string selected = selected_pitch_map(m_base_dir);
         for (DlcEntry &e : m_local) e.on = !selected.empty() && e.uuid == selected;
     } else if (m_type == DlcType::TeamDb) {  // on: the season [general] season names
+        // The game's own (seasons/, originals/): "installed" with it, whatever the mods folder has.
+        for (DlcEntry &shipped : scan_shipped_team_databases()) {
+            auto have = std::find_if(m_local.begin(), m_local.end(),
+                                     [&](const DlcEntry &l) { return l.uuid == shipped.uuid; });
+            if (have == m_local.end())
+                m_local.push_back(std::move(shipped));
+            else {
+                have->included = true;
+                have->slug = shipped.slug;      // (the game plays its own copy: seasons/<slug>)
+            }
+        }
         const std::string selected = selected_team_database(m_base_dir);
         for (DlcEntry &e : m_local) e.on = !selected.empty() && e.slug == selected;
     } else {

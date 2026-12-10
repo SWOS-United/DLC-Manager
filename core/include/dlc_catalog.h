@@ -105,6 +105,8 @@ struct DlcEntry {
     long long size = 0;
     bool offline_only = false;    // "online": false
     bool on = false;              // named in SWOS.ini [mods] enabled
+    bool included = false;        // a team database the game ships (seasons/, originals/): never
+                                  // downloaded nor removed here, only chosen
 
     // Title with '/' replaced by '_': the on-disk and in-URL form.
     std::string folder_name() const;

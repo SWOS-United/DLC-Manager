@@ -195,6 +195,41 @@ std::vector<CategorisedMod> scan_installed_mods(const std::string &base_dir)
     return out;
 }
 
+std::vector<DlcEntry> scan_shipped_team_databases()
+{
+    std::vector<DlcEntry> out;
+    std::string game;                       // (the first folder up that has seasons/ or originals/)
+    std::string dir = executable_dir();
+    for (int up = 0; up < 6 && game.empty() && !dir.empty(); up++) {
+        for (const std::string &cand : {dir, path_join(dir, "Resources")})
+            if (game.empty() && (directory_exists(path_join(cand, "seasons")) ||
+                                 directory_exists(path_join(cand, "originals"))))
+                game = cand;
+        const std::string parent = parent_path(dir);
+        if (parent == dir) break;
+        dir = parent;
+    }
+    if (game.empty()) return out;
+    for (const char *sub : {"originals", "seasons"}) {
+        const std::string root = path_join(game, sub);
+        if (!directory_exists(root)) continue;
+        for (const std::string &slug : list_directory(root, true)) {
+            if (slug.empty() || slug[0] == '.') continue;
+            const std::string text = read_text(path_join(path_join(root, slug), "mod.json"));
+            if (text.empty()) continue;
+            JsonValue manifest;
+            std::string error;
+            if (!JsonValue::parse(text, manifest, error)) continue;
+            DlcEntry e = entry_from(manifest);
+            if (e.uuid.empty()) continue;
+            e.slug = slug;
+            e.included = true;
+            out.push_back(std::move(e));
+        }
+    }
+    return out;
+}
+
 std::vector<std::string> enabled_mods(const std::string &base_dir)
 {
     IniFile ini;

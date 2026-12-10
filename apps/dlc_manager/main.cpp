@@ -663,6 +663,7 @@ int main(int argc, char *argv[])
             model.set_detail_description(shared(""));
             model.set_detail_status(shared(""));
             model.set_detail_installed(false);
+            model.set_detail_included(false);
             model.set_detail_on(false);
             model.set_preview_image_available(false);
             return;
@@ -686,6 +687,9 @@ int main(int argc, char *argv[])
             if (!entry->slot.empty())
                 description += std::string("\nOne ") + swos::dlc_type_label(current_catalog().type()) +
                                " mod is on at a time: turning this on turns the other off.";
+            if (entry->included)
+                description += "\nComes with the game: no download needed. Turn it on to play it, "
+                               "or choose it in the game under OPTIONS > WORLD.";
             if (entry->offline_only)
                 description += "\nOffline only: turn it off to play online.";
         }
@@ -693,6 +697,7 @@ int main(int argc, char *argv[])
         model.set_detail_on(entry->on);
         model.set_detail_status(shared(swos::dlc_status_label(entry->status)));
         model.set_detail_installed(entry->installed() && current_catalog().is_extracted(*entry));
+        model.set_detail_included(entry->included);
 
         std::string image = preview_image_path(current_catalog(), *entry);
         if (image.empty() && mods && !entry->preview.empty()) {     // (none of its own yet: the index's)
@@ -723,6 +728,7 @@ int main(int argc, char *argv[])
             row.latest = shared(entry.server_version);
             row.status = shared(entry.on && entry.status != swos::DlcStatus::Update
                                         ? std::string("On")
+                                        : entry.included ? std::string("In the game")
                                         : std::string(swos::dlc_status_label(entry.status)));
             switch (entry.status) {
             case swos::DlcStatus::New:       row.status_kind = 0; break;
