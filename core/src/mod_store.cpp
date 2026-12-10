@@ -386,6 +386,37 @@ bool turn_pitch_map_off(const std::string &base_dir, const std::string &uuid)
     return ini.save(path);
 }
 
+std::string selected_team_database(const std::string &base_dir)
+{
+    IniFile ini;
+    ini.load(game_ini_path(base_dir));
+    const std::string world = trim(ini.read_string("general", "world", "9697"));
+    if (!world.empty() && world != "9697") return std::string();   // (a season is 96/97's only)
+    return trim(ini.read_string("general", "season", ""));
+}
+
+bool turn_team_database_on(const std::string &base_dir, const std::string &slug)
+{
+    if (!turn_mod_off(base_dir, slug)) return false;    // (a manager before 0.9B put it there)
+    const std::string path = game_ini_path(base_dir);
+    IniFile ini;
+    ini.load(path);
+    ini.write_string("general", "world", "9697");
+    ini.write_string("general", "season", slug);
+    return ini.save(path);
+}
+
+bool turn_team_database_off(const std::string &base_dir, const std::string &slug)
+{
+    if (!turn_mod_off(base_dir, slug)) return false;
+    const std::string path = game_ini_path(base_dir);
+    IniFile ini;
+    ini.load(path);
+    if (!same_text(trim(ini.read_string("general", "season", "")), slug)) return true;
+    ini.write_string("general", "season", "");
+    return ini.save(path);
+}
+
 std::string check_extracted_pitch_map(const std::string &folder, const DlcEntry &entry)
 {
     JsonValue map;

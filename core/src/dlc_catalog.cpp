@@ -597,6 +597,7 @@ bool DlcCatalog::remove(const std::string &title)
     if (m_mods) {
         const DlcEntry gone = *entry;
         const bool off = m_type == DlcType::PitchMaps ? turn_pitch_map_off(m_base_dir, gone.uuid)
+                         : m_type == DlcType::TeamDb  ? turn_team_database_off(m_base_dir, gone.slug)
                                                       : turn_mod_off(m_base_dir, gone.slug);
         const bool deleted = remove_directory(install_dir(gone));
         remove_file(package_path(gone, false));
@@ -689,6 +690,9 @@ void DlcCatalog::set_mods(std::vector<DlcEntry> server, std::vector<DlcEntry> in
     if (m_type == DlcType::PitchMaps) {      // on: the one [mod.pitchmaps] map names
         const std::string selected = selected_pitch_map(m_base_dir);
         for (DlcEntry &e : m_local) e.on = !selected.empty() && e.uuid == selected;
+    } else if (m_type == DlcType::TeamDb) {  // on: the season [general] season names
+        const std::string selected = selected_team_database(m_base_dir);
+        for (DlcEntry &e : m_local) e.on = !selected.empty() && e.slug == selected;
     } else {
         const std::vector<std::string> on = enabled_mods(m_base_dir);
         for (DlcEntry &e : m_local)
@@ -714,6 +718,8 @@ bool DlcCatalog::set_mod_on(const std::string &title, bool on)
     bool ok;
     if (m_type == DlcType::PitchMaps)
         ok = on ? turn_pitch_map_on(m_base_dir, mod.uuid) : turn_pitch_map_off(m_base_dir, mod.uuid);
+    else if (m_type == DlcType::TeamDb)
+        ok = on ? turn_team_database_on(m_base_dir, mod.slug) : turn_team_database_off(m_base_dir, mod.slug);
     else
         ok = on ? turn_mod_on(m_base_dir, mod, m_type, scan_installed_mods(m_base_dir))
                 : turn_mod_off(m_base_dir, mod.slug);
