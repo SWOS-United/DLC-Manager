@@ -95,7 +95,13 @@ ExtractResult extract_archive(const std::string &archive_path, const std::string
         return result;
     }
 
-    const fs::path root = fs::absolute(destination_dir).lexically_normal();
+    // The destination's REAL path: ARCHIVE_EXTRACT_SECURE_SYMLINKS refuses a symlink anywhere in
+    // an absolute path, the player's own folders included -- a home reached through one (Fedora
+    // Atomic/Bazzite's /home -> /var/home, a moved ~/.swosunited) failed every mod with "Cannot
+    // extract through symlink". Resolved here, only a link INSIDE the mod's own tree is refused.
+    std::error_code canon_error;
+    fs::path root = fs::canonical(destination_dir, canon_error);
+    if (canon_error) root = fs::absolute(destination_dir).lexically_normal();
     ExtractProgress progress;
     result.ok = true;
 
