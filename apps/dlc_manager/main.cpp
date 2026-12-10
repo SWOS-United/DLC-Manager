@@ -763,7 +763,7 @@ int main(int argc, char *argv[])
     model.set_mods_mode(mods);
     refresh_categories();
     select_category(0);
-    set_status(mods ? "Ready. Refresh to see the mods available for SWOS United."
+    set_status(mods ? "Ready."
                     : "Ready. Refresh the catalogue to see what is available.");
 
     // --- Callbacks ---------------------------------------------------------
@@ -896,9 +896,14 @@ int main(int argc, char *argv[])
         model.set_current_category(index);
         select_category(index);
     }
-    // SWOS_DLC_REFRESH=1 fetches every catalogue at startup, so the download
-    // path can be exercised headlessly alongside the screenshot hook.
-    if (SDL_getenv("SWOS_DLC_REFRESH")) actions.invoke_refresh_catalog();
+    // The mod index is fetched at every start (in the background: the last one fetched is
+    // shown meanwhile), so a first start is not an empty list until Refresh is pressed.
+    // SWOS_DLC_REFRESH=1 does it for SWOS 2020's catalogues too (the download path exercised
+    // headlessly alongside the screenshot hook); SWOS_DLC_REFRESH=0 never.
+    {
+        const char *env = SDL_getenv("SWOS_DLC_REFRESH");
+        if (env ? std::strcmp(env, "0") != 0 : mods) actions.invoke_refresh_catalog();
+    }
     // SWOS_DLC_ROW=<row> just highlights a row, so the detail pane can be
     // captured without installing anything.
     if (const char *row = SDL_getenv("SWOS_DLC_ROW")) {
