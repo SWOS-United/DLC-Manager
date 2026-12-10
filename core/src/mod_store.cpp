@@ -210,7 +210,7 @@ std::vector<DlcEntry> scan_shipped_team_databases()
         dir = parent;
     }
     if (game.empty()) return out;
-    for (const char *sub : {"originals", "seasons"}) {
+    for (const char *sub : {"seasons"}) {        // (originals/ is no DLC: the game's ORIGINAL)
         const std::string root = path_join(game, sub);
         if (!directory_exists(root)) continue;
         for (const std::string &slug : list_directory(root, true)) {
