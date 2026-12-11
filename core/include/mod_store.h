@@ -89,6 +89,22 @@ std::vector<DlcEntry> scan_pitch_maps(const std::string &base_dir);
 // [mod.pitchmaps] map: the uuid of the pitch map in use, or "" for none.
 std::string selected_pitch_map(const std::string &base_dir);
 
+// A team database (slot "teamdb") is never in [mods] enabled: the game plays it as the season of
+// 96/97's world, SWOS.ini's [general] season, chosen in the game under OPTIONS -> WORLD
+// (SWOS United, 2026-12-10). Until then the manager turned one on as a mod, which laid it over
+// 96/97 at every start and did nothing in World 2026-27. "On" here is that choice:
+// the season chosen, 96/97's world played.
+std::string selected_team_database(const std::string &base_dir);
+// [general] world = 9697 and season = slug; the slug out of [mods] enabled.
+bool turn_team_database_on(const std::string &base_dir, const std::string &slug);
+// The season back to 96/97's own, if `slug` is the one chosen (and out of [mods] enabled).
+bool turn_team_database_off(const std::string &base_dir, const std::string &slug);
+// The team databases the game ships beside it as preinstalled DLC -- its seasons/ (the classic
+// seasons; originals/, SWOS's own releases, are no DLC) -- found from this program's folder up
+// (the game's folder on Windows and Linux, the app's Resources on a Mac); each its folder as
+// slug, its version.
+std::vector<DlcEntry> scan_shipped_team_databases();
+
 // Selects `uuid` and turns the pitchmaps mod on, which draws it.
 bool turn_pitch_map_on(const std::string &base_dir, const std::string &uuid);
 

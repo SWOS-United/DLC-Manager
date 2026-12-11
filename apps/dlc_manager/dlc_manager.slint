@@ -54,6 +54,8 @@ export global Dlc {
     in property <string> detail-description;
     in property <string> detail-status;
     in property <bool> detail-installed;
+    // A team database the game ships (seasons/, originals/): chosen here, never downloaded or removed.
+    in property <bool> detail-included;
     in property <bool> row-selected;
 
     // Preview: exactly one of these is meaningful, per the category.
@@ -836,7 +838,7 @@ export component DlcManagerWindow inherits Window {
                 icon: @image-url("../../assets/icons/player-play.svg");
                 colorize-icon: true;
                 primary: true;
-                enabled: Dlc.row-selected && Dlc.detail-installed && !Dlc.busy;
+                enabled: Dlc.row-selected && (Dlc.detail-installed || Dlc.detail-included) && !Dlc.busy;
                 clicked => { DlcActions.apply-selection(); }
             }
         }
