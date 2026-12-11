@@ -195,6 +195,41 @@ std::vector<CategorisedMod> scan_installed_mods(const std::string &base_dir)
     return out;
 }
 
+std::vector<DlcEntry> scan_shipped_team_databases()
+{
+    std::vector<DlcEntry> out;
+    std::string game;                       // (the first folder up that has seasons/ or originals/)
+    std::string dir = executable_dir();
+    for (int up = 0; up < 6 && game.empty() && !dir.empty(); up++) {
+        for (const std::string &cand : {dir, path_join(dir, "Resources")})
+            if (game.empty() && (directory_exists(path_join(cand, "seasons")) ||
+                                 directory_exists(path_join(cand, "originals"))))
+                game = cand;
+        const std::string parent = parent_path(dir);
+        if (parent == dir) break;
+        dir = parent;
+    }
+    if (game.empty()) return out;
+    for (const char *sub : {"seasons"}) {        // (originals/ is no DLC: the game's ORIGINAL)
+        const std::string root = path_join(game, sub);
+        if (!directory_exists(root)) continue;
+        for (const std::string &slug : list_directory(root, true)) {
+            if (slug.empty() || slug[0] == '.') continue;
+            const std::string text = read_text(path_join(path_join(root, slug), "mod.json"));
+            if (text.empty()) continue;
+            JsonValue manifest;
+            std::string error;
+            if (!JsonValue::parse(text, manifest, error)) continue;
+            DlcEntry e = entry_from(manifest);
+            if (e.uuid.empty()) continue;
+            e.slug = slug;
+            e.included = true;
+            out.push_back(std::move(e));
+        }
+    }
+    return out;
+}
+
 std::vector<std::string> enabled_mods(const std::string &base_dir)
 {
     IniFile ini;
@@ -383,6 +418,37 @@ bool turn_pitch_map_off(const std::string &base_dir, const std::string &uuid)
     IniFile ini;
     ini.load(path);
     ini.write_string(kPitchMapsSection, "map", "off");
+    return ini.save(path);
+}
+
+std::string selected_team_database(const std::string &base_dir)
+{
+    IniFile ini;
+    ini.load(game_ini_path(base_dir));
+    const std::string world = trim(ini.read_string("general", "world", "9697"));
+    if (!world.empty() && world != "9697") return std::string();   // (a season is 96/97's only)
+    return trim(ini.read_string("general", "season", ""));
+}
+
+bool turn_team_database_on(const std::string &base_dir, const std::string &slug)
+{
+    if (!turn_mod_off(base_dir, slug)) return false;    // (a manager before 0.9B put it there)
+    const std::string path = game_ini_path(base_dir);
+    IniFile ini;
+    ini.load(path);
+    ini.write_string("general", "world", "9697");
+    ini.write_string("general", "season", slug);
+    return ini.save(path);
+}
+
+bool turn_team_database_off(const std::string &base_dir, const std::string &slug)
+{
+    if (!turn_mod_off(base_dir, slug)) return false;
+    const std::string path = game_ini_path(base_dir);
+    IniFile ini;
+    ini.load(path);
+    if (!same_text(trim(ini.read_string("general", "season", "")), slug)) return true;
+    ini.write_string("general", "season", "");
     return ini.save(path);
 }
 

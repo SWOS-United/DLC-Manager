@@ -95,6 +95,45 @@ std::string pref_path()
 
 std::string resolve_user_dir()
 {
+#if !defined(__APPLE__)
+    // A portable copy (Windows, Linux): a folder `userdata` beside the game -- and so beside this
+    // program -- is the player's folder, as the game has it (src/swos_io.c portable_user_dir).
+    // The folder is the flag. Before it: a file `userdata.txt` there, its first line the path of a
+    // folder of the player's own choosing (user_dir_from_file in the game, the same rules).
+    {
+        std::string portable = executable_dir();
+        std::replace(portable.begin(), portable.end(), '\\', '/');
+        while (portable.size() > 1 && portable.back() == '/') portable.pop_back();
+        if (std::ifstream file{portable + "/userdata.txt", std::ios::binary}) {
+            std::string line, chosen;
+            while (chosen.empty() && std::getline(file, line)) {
+                if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
+                const auto edge = [](char c) { return c == ' ' || c == '\t' || c == '"' || c == '\r' || c == '\n'; };
+                while (!line.empty() && edge(line.front())) line.erase(0, 1);
+                while (!line.empty() && edge(line.back())) line.pop_back();
+                std::replace(line.begin(), line.end(), '\\', '/');
+                while (line.size() > 3 && line.back() == '/') line.pop_back();
+                if (!line.empty() && line[0] != '#' && line[0] != ';') chosen = line;
+            }
+            if (!chosen.empty()) {
+                const bool absolute = chosen[0] == '/' || (chosen.size() > 1 && chosen[1] == ':');
+                if (!absolute) chosen = portable + "/" + chosen;
+                if (ensure_directory(chosen)) {
+                    std::fprintf(stderr, "[paths] the player's folder is %s (userdata.txt)\n", chosen.c_str());
+                    return chosen;
+                }
+                std::fprintf(stderr, "[paths] userdata.txt names %s, which cannot be made: not used\n",
+                             chosen.c_str());
+            }
+        }
+        portable += "/userdata";
+        std::error_code ec;
+        if (!portable.empty() && fs::is_directory(portable, ec)) {
+            std::fprintf(stderr, "[paths] portable: the player's folder is %s\n", portable.c_str());
+            return portable;
+        }
+    }
+#endif
 #if defined(_WIN32)
     // %USERPROFILE%\Documents\<SWOS_USER_DIR>. Forward slashes are fine for the CRT and
     // keep the rest of the path handling uniform.
