@@ -69,8 +69,11 @@ Uint32 g_wakeup_event = 0;
 // UiSurface
 // ---------------------------------------------------------------------------
 
-bool UiSurface::init()
+bool UiSurface::init(SDL_Renderer *renderer)
 {
+    m_sdl = renderer;
+    if (m_sdl)
+        return true;                    // (its texture comes with the first resize)
     const unsigned vs = compile_shader(GL_VERTEX_SHADER, kVertexShader);
     const unsigned fs = compile_shader(GL_FRAGMENT_SHADER, kFragmentShader);
     if (!vs || !fs) return false;
@@ -123,6 +126,8 @@ bool UiSurface::init()
 
 void UiSurface::destroy()
 {
+    if (m_sdl_tex) SDL_DestroyTexture(m_sdl_tex);
+    m_sdl_tex = nullptr;
     if (m_tex) glDeleteTextures(1, &m_tex);
     if (m_vbo) glDeleteBuffers(1, &m_vbo);
     if (m_vao) glDeleteVertexArrays(1, &m_vao);
@@ -144,6 +149,14 @@ void UiSurface::resize(int width, int height)
     // contents only matter for the window's very first presented frame.
     m_pixels.assign(static_cast<size_t>(width) * static_cast<size_t>(height), slint::Rgb8Pixel{});
 
+    if (m_sdl) {
+        if (m_sdl_tex) SDL_DestroyTexture(m_sdl_tex);
+        m_sdl_tex = SDL_CreateTexture(m_sdl, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING,
+                                      width, height);
+        if (!m_sdl_tex)
+            std::fprintf(stderr, "[ui] SDL_CreateTexture %dx%d: %s\n", width, height, SDL_GetError());
+        return;
+    }
     glBindTexture(GL_TEXTURE_2D, m_tex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
@@ -153,6 +166,11 @@ void UiSurface::resize(int width, int height)
 void UiSurface::upload_full()
 {
     if (m_pixels.empty()) return;
+    if (m_sdl) {
+        if (m_sdl_tex)                  // (Rgb8Pixel: 3 bytes, packed)
+            SDL_UpdateTexture(m_sdl_tex, nullptr, m_pixels.data(), m_width * 3);
+        return;
+    }
     glBindTexture(GL_TEXTURE_2D, m_tex);
     // Rgb8Pixel is 3 tightly packed bytes, so rows are not 4-byte aligned.
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -164,6 +182,12 @@ void UiSurface::upload_full()
 
 void UiSurface::draw(int viewport_w, int viewport_h) const
 {
+    if (m_sdl) {
+        if (!m_sdl_tex) return;
+        SDL_RenderClear(m_sdl);
+        SDL_RenderCopy(m_sdl, m_sdl_tex, nullptr, nullptr);     // (the output is the buffer's size)
+        return;
+    }
     if (!m_program || !m_tex) return;
 
     glViewport(0, 0, viewport_w, viewport_h);
@@ -223,7 +247,7 @@ GlWindowAdapter::GlWindowAdapter(Window &window)
 {
     // Safe here: Slint only asks for a window adapter after Window::create()
     // has made the GL context current and resolved the entry points.
-    if (!m_surface.init())
+    if (!m_surface.init(m_window.sdl_renderer()))
         std::fprintf(stderr, "[ui] failed to create the GL presentation surface\n");
 }
 

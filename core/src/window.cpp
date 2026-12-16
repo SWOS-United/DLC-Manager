@@ -124,39 +124,12 @@ void Window::fit_window_to_display(int display)
     SDL_SetWindowPosition(m_window, wx, wy);
 }
 
-bool Window::create(const WindowOptions &opts)
+// The window itself, sized and placed as the options ask (both paths).
+bool Window::open_window(const WindowOptions &opts, int display, Uint32 extra_flags)
 {
-    m_base_w = std::max(1, opts.base_width);
-    m_base_h = std::max(1, opts.base_height);
-    m_scale = std::clamp(opts.scale, kMinScale, kMaxScale);
-    m_fullscreen = opts.fullscreen;
-    m_fullscreen_pref =
-            opts.fullscreen == FullscreenMode::None ? FullscreenMode::Desktop : opts.fullscreen;
-    m_fs_width = opts.fullscreen_width;
-    m_fs_height = opts.fullscreen_height;
-
-    const int display = clamp_display(opts.display);
-    if (m_fullscreen == FullscreenMode::None)
-        m_scale = fit_scale_to_usable(display, m_base_w, m_base_h, m_scale);
-
-    // Request 3.3 core *before* creating the window. macOS only grants a core
-    // profile above 3.2 when the forward-compatible flag is set, and hands back
-    // a 2.1 legacy context without it.
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
-    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
-
     // ALLOW_HIGHDPI makes the drawable larger than the window on retina/fractional
     // displays; we render the UI at drawable resolution and tell Slint the ratio.
-    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI;
+    Uint32 flags = extra_flags | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI;
     if (opts.resizable) flags |= SDL_WINDOW_RESIZABLE;
     if (m_fullscreen == FullscreenMode::Desktop)
         flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -181,20 +154,88 @@ bool Window::create(const WindowOptions &opts)
         if (disp < 0) disp = display;
         fit_window_to_display(disp);
     }
+    return true;
+}
 
+bool Window::create_gl()
+{
     m_gl = SDL_GL_CreateContext(m_window);
     if (!m_gl) {
         m_error = std::string("SDL_GL_CreateContext (3.3 core): ") + SDL_GetError();
-        SDL_DestroyWindow(m_window);
-        m_window = nullptr;
         return false;
     }
     SDL_GL_MakeCurrent(m_window, m_gl);
 
     if (!gl::load()) {
         m_error = std::string("OpenGL 3.3 core entry point missing: ") + gl::missing_symbol();
-        destroy();
         return false;
+    }
+    return true;
+}
+
+// Accelerated first (Direct3D on Windows), then software: the UI is one texture.
+bool Window::create_renderer(bool vsync)
+{
+    const Uint32 vs = vsync ? SDL_RENDERER_PRESENTVSYNC : 0;
+    m_renderer = SDL_CreateRenderer(m_window, -1, SDL_RENDERER_ACCELERATED | vs);
+    if (!m_renderer)
+        m_renderer = SDL_CreateRenderer(m_window, -1, SDL_RENDERER_SOFTWARE);
+    if (!m_renderer) {
+        m_error = std::string("SDL_CreateRenderer: ") + SDL_GetError();
+        return false;
+    }
+    return true;
+}
+
+bool Window::create(const WindowOptions &opts)
+{
+    m_base_w = std::max(1, opts.base_width);
+    m_base_h = std::max(1, opts.base_height);
+    m_scale = std::clamp(opts.scale, kMinScale, kMaxScale);
+    m_fullscreen = opts.fullscreen;
+    m_fullscreen_pref =
+            opts.fullscreen == FullscreenMode::None ? FullscreenMode::Desktop : opts.fullscreen;
+    m_fs_width = opts.fullscreen_width;
+    m_fs_height = opts.fullscreen_height;
+
+    const int display = clamp_display(opts.display);
+    if (m_fullscreen == FullscreenMode::None)
+        m_scale = fit_scale_to_usable(display, m_base_w, m_base_h, m_scale);
+
+    // GL 3.3 first; without it -- or with SWOS_DLC_NO_GL set, to try this on a
+    // machine that has it -- a window of its own with SDL's renderer.
+    const char *no_gl = SDL_getenv("SWOS_DLC_NO_GL");
+    bool gl_ok = !(no_gl && *no_gl && *no_gl != '0');
+    std::string gl_error = gl_ok ? std::string() : "SWOS_DLC_NO_GL is set";
+    if (gl_ok) {
+        // Request 3.3 core *before* creating the window. macOS only grants a core
+        // profile above 3.2 when the forward-compatible flag is set, and hands back
+        // a 2.1 legacy context without it.
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
+
+        gl_ok = open_window(opts, display, SDL_WINDOW_OPENGL) && create_gl();
+        if (!gl_ok) {
+            gl_error = m_error;
+            destroy();
+        }
+    }
+    if (!gl_ok) {
+        std::fprintf(stderr, "[video] no OpenGL 3.3 (%s): SDL's renderer instead\n", gl_error.c_str());
+        if (!open_window(opts, display, 0) || !create_renderer(opts.vsync)) {
+            m_error = gl_error + "; " + m_error;
+            destroy();
+            return false;
+        }
     }
 
     set_vsync(opts.vsync);
@@ -212,14 +253,25 @@ bool Window::create(const WindowOptions &opts)
                  "usable=%dx%d\n",
                  ww, wh, wx, wy, m_drawable_w, m_drawable_h, static_cast<double>(m_scale),
                  static_cast<double>(dpi_scale()), display_index(), ub.w, ub.h);
-    std::fprintf(stderr, "[video] GL %s | %s\n",
-                 reinterpret_cast<const char *>(glGetString(GL_VERSION)),
-                 reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
+    if (m_gl) {
+        std::fprintf(stderr, "[video] GL %s | %s\n",
+                     reinterpret_cast<const char *>(glGetString(GL_VERSION)),
+                     reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
+    } else {
+        SDL_RendererInfo info{};
+        SDL_GetRendererInfo(m_renderer, &info);
+        std::fprintf(stderr, "[video] SDL renderer %s%s\n", info.name ? info.name : "?",
+                     (info.flags & SDL_RENDERER_SOFTWARE) ? " (software)" : "");
+    }
     return true;
 }
 
 void Window::destroy()
 {
+    if (m_renderer) {
+        SDL_DestroyRenderer(m_renderer);
+        m_renderer = nullptr;
+    }
     if (m_gl) {
         SDL_GL_DeleteContext(m_gl);
         m_gl = nullptr;
@@ -233,7 +285,10 @@ void Window::destroy()
 void Window::refresh_drawable_size()
 {
     if (!m_window) return;
-    SDL_GL_GetDrawableSize(m_window, &m_drawable_w, &m_drawable_h);
+    if (m_renderer)
+        SDL_GetRendererOutputSize(m_renderer, &m_drawable_w, &m_drawable_h);
+    else
+        SDL_GL_GetDrawableSize(m_window, &m_drawable_w, &m_drawable_h);
     if (m_drawable_w <= 0 || m_drawable_h <= 0)
         SDL_GetWindowSize(m_window, &m_drawable_w, &m_drawable_h);
 }
@@ -322,6 +377,12 @@ void Window::set_scale(float scale)
 
 void Window::set_vsync(bool on)
 {
+    if (m_renderer) {
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+        SDL_RenderSetVSync(m_renderer, on ? 1 : 0);
+#endif
+        return;
+    }
     if (!m_gl) return;
     // -1 asks for adaptive vsync (late-swap tearing); SDL falls back to 1 when
     // the driver lacks EXT_swap_control_tear.
@@ -330,7 +391,10 @@ void Window::set_vsync(bool on)
 
 void Window::swap() const
 {
-    if (m_window) SDL_GL_SwapWindow(m_window);
+    if (m_renderer)
+        SDL_RenderPresent(m_renderer);
+    else if (m_window)
+        SDL_GL_SwapWindow(m_window);
 }
 
 bool Window::capture_framebuffer(const std::string &path) const
@@ -341,8 +405,18 @@ bool Window::capture_framebuffer(const std::string &path) const
     const int h = m_drawable_h;
     std::vector<unsigned char> rgb(static_cast<size_t>(w) * static_cast<size_t>(h) * 3);
 
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+    if (m_renderer) {
+        // Top-down there: flipped into GL's bottom-up order, which the BMP below wants.
+        std::vector<unsigned char> top(rgb.size());
+        if (SDL_RenderReadPixels(m_renderer, nullptr, SDL_PIXELFORMAT_RGB24, top.data(), w * 3) != 0)
+            return false;
+        for (int y = 0; y < h; ++y)
+            std::memcpy(rgb.data() + static_cast<size_t>(y) * w * 3,
+                        top.data() + static_cast<size_t>(h - 1 - y) * w * 3, static_cast<size_t>(w) * 3);
+    } else {
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+    }
 
     // BMP rows are bottom-up and padded to 4 bytes. glReadPixels is bottom-up
     // too (GL's origin is bottom-left), so the rows go out in the order they
