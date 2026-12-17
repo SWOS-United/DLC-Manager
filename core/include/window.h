@@ -1,4 +1,8 @@
-// window.h -- SDL2 window + OpenGL 3.3 core context.
+// window.h -- SDL2 window + OpenGL 3.3 core context, or SDL's own renderer where
+// there is no GL 3.3 (an old GPU, a missing driver: Windows' basic display
+// adapter has GL 1.1 only, remote desktop, a VM). The UI is a CPU buffer either
+// way (slint_gl_platform.h), so the renderer only has to put a texture on screen:
+// Direct3D on Windows, or software.
 //
 // The window-placement logic here is ported from SWOS-United's
 // src/platform_sdl.c (Platform_Init / Platform_ToggleFullscreen /
@@ -71,13 +75,18 @@ public:
     Window(const Window &) = delete;
     Window &operator=(const Window &) = delete;
 
-    // Creates the window and a 3.3 core context, and loads the GL entry points.
-    // Returns false and fills last_error() on failure.
+    // Creates the window and a 3.3 core context, and loads the GL entry points;
+    // without GL 3.3, a window with an SDL_Renderer instead (SWOS_DLC_NO_GL=1
+    // forces that, for testing). Returns false and fills last_error() when
+    // neither works.
     bool create(const WindowOptions &opts);
     void destroy();
 
     SDL_Window *sdl_window() const { return m_window; }
     SDL_GLContext gl_context() const { return m_gl; }
+    // The fallback's renderer; nullptr when the window has a GL context.
+    SDL_Renderer *sdl_renderer() const { return m_renderer; }
+    bool uses_gl() const { return m_gl != nullptr; }
     const std::string &last_error() const { return m_error; }
 
     // --- Geometry --------------------------------------------------------
@@ -128,8 +137,15 @@ private:
     static float fit_scale_to_usable(int display, int base_w, int base_h, float scale);
     void fit_window_to_display(int display);
 
+    // The window, at the size and place the options ask for; `flags` adds to
+    // the common ones (SDL_WINDOW_OPENGL for the GL path).
+    bool open_window(const WindowOptions &opts, int display, Uint32 flags);
+    bool create_gl();
+    bool create_renderer(bool vsync);
+
     SDL_Window *m_window = nullptr;
     SDL_GLContext m_gl = nullptr;
+    SDL_Renderer *m_renderer = nullptr;
     std::string m_error;
 
     int m_base_w = 0;

@@ -27,10 +27,11 @@
 namespace swos {
 
 // Owns the CPU pixel buffer Slint renders into plus the GL objects that put it
-// on screen.
+// on screen -- or, without GL 3.3 (window.h), an SDL texture on SDL's renderer.
 class UiSurface {
 public:
-    bool init();
+    // `renderer`: the window's SDL_Renderer when it has no GL context, else nullptr.
+    bool init(SDL_Renderer *renderer);
     void destroy();
 
     // Reallocates the buffer and texture. No-op when the size is unchanged.
@@ -49,6 +50,8 @@ private:
     int m_width = 0;
     int m_height = 0;
 
+    SDL_Renderer *m_sdl = nullptr;      // the fallback's renderer, and its texture
+    SDL_Texture *m_sdl_tex = nullptr;
     unsigned m_tex = 0;
     unsigned m_vao = 0;
     unsigned m_vbo = 0;
