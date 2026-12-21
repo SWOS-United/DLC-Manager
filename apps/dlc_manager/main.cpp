@@ -688,8 +688,13 @@ int main(int argc, char *argv[])
                 description += std::string("\nOne ") + swos::dlc_type_label(current_catalog().type()) +
                                " mod is on at a time: turning this on turns the other off.";
             if (entry->included)
-                description += "\nPreinstalled: it comes with the game, no download needed. Turn it on to play it, "
-                               "or choose it in the game under OPTIONS > WORLD.";
+                description += current_catalog().type() == swos::DlcType::TeamDb
+                                       ? "\nPreinstalled: it comes with the game, no download needed. Turn it on "
+                                         "to play it, or choose it in the game under OPTIONS > WORLD."
+                                       : entry->status == swos::DlcStatus::Update
+                                                 ? "\nPreinstalled: it comes with the game. A later version is "
+                                                   "here to download."
+                                                 : "\nPreinstalled: it comes with the game, no download needed.";
             if (entry->offline_only)
                 description += "\nOffline only: turn it off to play online.";
         }
@@ -728,7 +733,8 @@ int main(int argc, char *argv[])
             row.latest = shared(entry.server_version);
             row.status = shared(entry.on && entry.status != swos::DlcStatus::Update
                                         ? std::string("On")
-                                        : entry.included ? std::string("Preinstalled")
+                                        : entry.included && entry.status != swos::DlcStatus::Update
+                                                  ? std::string("Preinstalled")
                                         : std::string(swos::dlc_status_label(entry.status)));
             switch (entry.status) {
             case swos::DlcStatus::New:       row.status_kind = 0; break;

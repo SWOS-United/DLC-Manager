@@ -48,6 +48,9 @@ bool parse_mod_index(const std::string &body, std::vector<CategorisedMod> &out,
 // Every mod installed in mods_root() whose mod.json can be read, with its
 // installed version in server_version (DlcCatalog's convention for the local list).
 std::vector<CategorisedMod> scan_installed_mods(const std::string &base_dir);
+// Those in mods/ whose manifest names no category (an add-on, a mod of the game's own kind): what
+// scan_installed_mods leaves out. A list takes the ones its index names, by uuid.
+std::vector<DlcEntry> scan_unsorted_mods(const std::string &base_dir);
 
 // [mods] enabled, in order.
 std::vector<std::string> enabled_mods(const std::string &base_dir);
@@ -104,6 +107,12 @@ bool turn_team_database_off(const std::string &base_dir, const std::string &slug
 // (the game's folder on Windows and Linux, the app's Resources on a Mac); each its folder as
 // slug, its version.
 std::vector<DlcEntry> scan_shipped_team_databases();
+// The mods the game ships in its own mods/ folder (found the same way), whatever their kind: each
+// its folder as slug, its uuid and version. The game plays them from there, so one of them that
+// the index lists is installed without a copy in the player's folder.
+std::vector<DlcEntry> scan_shipped_mods();
+// Version `a` is later than `b`: their numbers between the dots compared in turn (2.10 > 2.9).
+bool version_newer(const std::string &a, const std::string &b);
 
 // Selects `uuid` and turns the pitchmaps mod on, which draws it.
 bool turn_pitch_map_on(const std::string &base_dir, const std::string &uuid);

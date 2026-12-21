@@ -106,7 +106,7 @@ struct DlcEntry {
     long long size = 0;
     bool offline_only = false;    // "online": false
     bool on = false;              // named in SWOS.ini [mods] enabled
-    bool included = false;        // a team database the game ships (seasons/, originals/): never
+    bool included = false;        // the game ships it (a team database in seasons/, a mod in mods/): never
                                   // downloaded nor removed here, only chosen
 
     // Title with '/' replaced by '_': the on-disk and in-URL form.
