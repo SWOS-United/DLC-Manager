@@ -525,7 +525,14 @@ void DlcCatalog::merge()
                                                                         : DlcStatus::Update;
             entry.on = local->on;
             entry.included = local->included;
-            if (local->included) entry.status = DlcStatus::Installed;   // (the game's: no update here)
+            // The game's own copy: a team database has no update here; a mod has one when the
+            // index is later than what the game brought (it goes to the player's folder, whose
+            // copy the game takes first) -- and none when the game's is the later one.
+            if (local->included)
+                entry.status = m_type != DlcType::TeamDb &&
+                                               version_newer(entry.server_version, entry.local_version)
+                                       ? DlcStatus::Update
+                                       : DlcStatus::Installed;
             if (m_mods) entry.slug = local->slug;   // where it is, whatever the index calls it
         }
         m_entries.push_back(std::move(entry));
@@ -612,6 +619,14 @@ bool DlcCatalog::mark_installed(const std::string &title)
     return ok;
 }
 
+// The game ships this mod as well: removing the player's copy leaves the game's.
+static bool shipped_too(const DlcEntry &mod)
+{
+    for (const DlcEntry &shipped : scan_shipped_mods())
+        if (shipped.uuid == mod.uuid) return true;
+    return false;
+}
+
 bool DlcCatalog::remove(const std::string &title)
 {
     const auto entry = std::find_if(m_entries.begin(), m_entries.end(),
@@ -623,7 +638,8 @@ bool DlcCatalog::remove(const std::string &title)
         const bool off = m_type == DlcType::PitchMaps ? turn_pitch_map_off(m_base_dir, gone.uuid)
                          : m_type == DlcType::TeamDb  ? (gone.included ||   // (the game's copy stays chosen)
                                                          turn_team_database_off(m_base_dir, gone.slug))
-                                                      : turn_mod_off(m_base_dir, gone.slug);
+                                                      : shipped_too(gone) ||  // (the game's copy plays on)
+                                                        turn_mod_off(m_base_dir, gone.slug);
         const bool deleted = remove_directory(install_dir(gone));
         remove_file(package_path(gone, false));
         rescan_mods();
@@ -730,6 +746,21 @@ void DlcCatalog::set_mods(std::vector<DlcEntry> server, std::vector<DlcEntry> in
         const std::string selected = selected_team_database(m_base_dir);
         for (DlcEntry &e : m_local) e.on = !selected.empty() && e.slug == selected;
     } else {
+        // The game's own mods/ folder: one of them that this list's index names is installed with
+        // the game. A copy in the player's folder stands before it (the game takes that one).
+        // Before both: a mod in the player's folder whose manifest names no category (an add-on's
+        // does not), which the index sorts into this list by its uuid.
+        auto take_listed = [this](std::vector<DlcEntry> found) {
+            for (DlcEntry &mod : found) {
+                const bool listed = std::any_of(m_server.begin(), m_server.end(),
+                                                [&](const DlcEntry &s) { return s.uuid == mod.uuid; });
+                const bool have = std::any_of(m_local.begin(), m_local.end(),
+                                              [&](const DlcEntry &l) { return l.uuid == mod.uuid; });
+                if (listed && !have) m_local.push_back(std::move(mod));
+            }
+        };
+        take_listed(scan_unsorted_mods(m_base_dir));
+        take_listed(scan_shipped_mods());
         const std::vector<std::string> on = enabled_mods(m_base_dir);
         for (DlcEntry &e : m_local)
             e.on = std::find(on.begin(), on.end(), e.slug) != on.end();

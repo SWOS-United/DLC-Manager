@@ -196,10 +196,10 @@ std::vector<CategorisedMod> scan_installed_mods(const std::string &base_dir)
     return out;
 }
 
-std::vector<DlcEntry> scan_shipped_team_databases()
+// The game's folder: the first one up from this program's that has seasons/ or originals/.
+static std::string game_folder()
 {
-    std::vector<DlcEntry> out;
-    std::string game;                       // (the first folder up that has seasons/ or originals/)
+    std::string game;
     std::string dir = executable_dir();
     for (int up = 0; up < 6 && game.empty() && !dir.empty(); up++) {
         for (const std::string &cand : {dir, path_join(dir, "Resources")})
@@ -210,6 +210,70 @@ std::vector<DlcEntry> scan_shipped_team_databases()
         if (parent == dir) break;
         dir = parent;
     }
+    return game;
+}
+
+std::vector<DlcEntry> scan_unsorted_mods(const std::string &base_dir)
+{
+    std::vector<DlcEntry> out;
+    const std::string root = mods_root(base_dir);
+    for (const std::string &slug : list_directory(root, true)) {
+        if (slug.empty() || slug[0] == '.') continue;
+        const std::string text = read_text(path_join(path_join(root, slug), "mod.json"));
+        if (text.empty()) continue;
+        JsonValue manifest;
+        std::string error;
+        DlcType type;
+        if (!JsonValue::parse(text, manifest, error) || category_of(manifest, type)) continue;
+        DlcEntry e = entry_from(manifest);
+        if (e.uuid.empty()) continue;
+        e.slug = slug;
+        out.push_back(std::move(e));
+    }
+    return out;
+}
+
+std::vector<DlcEntry> scan_shipped_mods()
+{
+    std::vector<DlcEntry> out;
+    const std::string game = game_folder();
+    if (game.empty()) return out;
+    const std::string root = path_join(game, "mods");
+    if (!directory_exists(root)) return out;
+    for (const std::string &slug : list_directory(root, true)) {
+        if (slug.empty() || slug[0] == '.') continue;
+        const std::string text = read_text(path_join(path_join(root, slug), "mod.json"));
+        if (text.empty()) continue;
+        JsonValue manifest;
+        std::string error;
+        if (!JsonValue::parse(text, manifest, error)) continue;
+        DlcEntry e = entry_from(manifest);
+        if (e.uuid.empty()) continue;
+        e.slug = slug;
+        e.included = true;
+        out.push_back(std::move(e));
+    }
+    return out;
+}
+
+bool version_newer(const std::string &a, const std::string &b)
+{
+    size_t i = 0, j = 0;
+    while (i < a.size() || j < b.size()) {
+        unsigned long x = 0, y = 0;
+        while (i < a.size() && a[i] != '.') { if (a[i] >= '0' && a[i] <= '9') x = x * 10 + (a[i] - '0'); i++; }
+        while (j < b.size() && b[j] != '.') { if (b[j] >= '0' && b[j] <= '9') y = y * 10 + (b[j] - '0'); j++; }
+        if (x != y) return x > y;
+        if (i < a.size()) i++;
+        if (j < b.size()) j++;
+    }
+    return false;
+}
+
+std::vector<DlcEntry> scan_shipped_team_databases()
+{
+    std::vector<DlcEntry> out;
+    const std::string game = game_folder();
     if (game.empty()) return out;
     for (const char *sub : {"seasons"}) {        // (originals/ is no DLC: the game's ORIGINAL)
         const std::string root = path_join(game, sub);
