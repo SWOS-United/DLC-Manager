@@ -243,10 +243,32 @@ int cup_flag(const std::string &t)
     return 12;
 }
 
+// A country's code to its place in the flag strip; -1 for one the strip has no flag for.
+int code_flag(const std::string &code)
+{
+    static const struct { const char *code; int index; } k_codes[] = {
+        {"DE", 0},  {"GB", 1},  {"ES", 2},  {"FR", 3},  {"GR", 4},  {"IT", 5},  {"KR", 6},  {"NL", 7},
+        {"PL", 8},  {"BR", 9},  {"PT", 10}, {"RS", 11}, {"MX", 13}, {"BE", 14}, {"AR", 16}, {"SE", 17},
+        {"JP", 18}, {"AT", 19}, {"CH", 20}, {"ZA", 21}, {"UA", 22}, {"RU", 23}, {"US", 24}, {"QA", 25},
+        {"CL", 27}, {"UY", 28}, {"DK", 30}, {"TN", 31}, {"CM", 32}, {"GB-ENG", 44}, {"TR", 50},
+    };
+    std::string upper;
+    for (const char c : code)
+        upper += static_cast<char>(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+    for (const auto &k : k_codes) {
+        if (upper == k.code) return k.index;
+    }
+    return -1;
+}
+
 } // namespace
 
-int dlc_flag_index(DlcType type, const std::string &title)
+int dlc_flag_index(DlcType type, const std::string &title, const std::string &flag)
 {
+    if (type == DlcType::Commentary && !flag.empty()) {
+        const int index = code_flag(flag);
+        if (index >= 0) return index;
+    }
     switch (type) {
     case DlcType::Commentary: return commentary_flag(title);
     case DlcType::Cup: return cup_flag(title);

@@ -102,6 +102,7 @@ struct DlcEntry {
     std::string about;
     std::string url, sha256;
     std::string preview;          // a picture's URL ("preview" in the index): shown before the download
+    std::string flag;             // a country's code ("flag" in the index): DE, US, GB-ENG; "" without one
     long long size = 0;
     bool offline_only = false;    // "online": false
     bool on = false;              // named in SWOS.ini [mods] enabled
@@ -214,7 +215,12 @@ private:
 //
 // Order matters and is preserved: "Portugues Brasileiro" has to be tested before
 // "Portuguese", and the first of two "(Sweden" arms is the one that wins.
-int dlc_flag_index(DlcType type, const std::string &title);
+//
+// A commentary pack's index entry may name its country itself ("flag": an ISO 3166-1 alpha-2
+// code, or a 3166-2 one for a home nation: GB-ENG). That code decides; the title is searched
+// only without one, or with one the strip has no flag for -- an index of before, and SWOS
+// 2020's own lists. The title alone gave "American" and "Belgisch" the United Kingdom's flag.
+int dlc_flag_index(DlcType type, const std::string &title, const std::string &flag = std::string());
 
 // Geometry of assets/icons/flags.png, so the UI can clip a cell out of it.
 inline constexpr int kFlagCell = 16;
