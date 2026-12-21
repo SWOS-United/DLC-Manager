@@ -306,20 +306,38 @@ def convert(type_id, row, archive, out_dir, uuids, seven, base_url):
         manifest = {
             "uuid": mod_uuid,
             "id": slug,
-            "name": "%s: %s" % (label, row["title"]),
+            "name": "%s: %s" % (label, TITLE_SHOWN.get(row["title"], row["title"])),
             "version": row["version"] or "1.0",
             "author": row["author"],
             "about": "%s from SWOS 2020's DLC. %s" % (label, MIDI_NOTE[type_id] if midi else ABOUT_NOTE[type_id]),
             "targets": ["sdl"],
             "changes": changes,
             "slot": slot,
-            "title": row["title"],
+            "title": TITLE_SHOWN.get(row["title"], row["title"]),
             "category": type_id,
             "swos2020": {"type": type_id, "title": row["title"]},
         }
         return finish(mod, manifest, type_id, out_dir, base_url), placed, skipped
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+# A commentary pack's country, by its title's first word: "flag" in the index, which the
+# manager shows (an ISO 3166-1 alpha-2 code; England its 3166-2 one). The title alone gave
+# every language it did not know the United Kingdom's flag. Only FX has no country.
+COMMENTARY_FLAG = {
+    "American": "US", "Belgisch": "BE", "Danish": "DK", "Deutsch": "DE", "English": "GB-ENG",
+    "Enlgish": "GB-ENG", "Espanol": "ES", "Francais": "FR", "Greek": "GR", "Italiano": "IT",
+    "Korean": "KR", "Nederlands": "NL", "Polski": "PL", "Portugues Brasileiro": "BR",
+    "Portuguese": "PT", "Serbian": "RS", "Turkish": "TR",
+}
+# A title as the mod and the index show it, where SWOS 2020's list has a slip of the pen. The
+# slug and the uuid are made from the list's own title and stay, as does "swos2020": {"title"}.
+TITLE_SHOWN = {"Enlgish - Sensiblesoccer 98 ECE": "English - Sensiblesoccer 98 ECE"}
+
+
+def commentary_flag(title):
+    return COMMENTARY_FLAG.get(title.split(" - ")[0].strip(), "")
 
 
 def finish(mod, manifest, type_id, out_dir, base_url):
@@ -343,6 +361,8 @@ def finish(mod, manifest, type_id, out_dir, base_url):
     # MODS screen, which a list already headed "Pitch" does not need).
     entry["category"] = manifest["category"]
     entry["title"] = manifest["title"]
+    if type_id == "commentary" and commentary_flag(manifest["title"]):
+        entry["flag"] = commentary_flag(manifest["title"])
     entry["url"] = "%s/%s/%s.zip" % (base_url.rstrip("/"), type_id, urllib.parse.quote(slug))
     entry["sha256"] = hashlib.sha256(open(zip_path, "rb").read()).hexdigest()
     entry["size"] = os.path.getsize(zip_path)

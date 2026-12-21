@@ -737,7 +737,7 @@ int main(int argc, char *argv[])
             case swos::DlcStatus::Removed:   row.status_kind = 3; break;
             }
             // Commentary and Cup are the two lists the original gave flags to.
-            row.flag = swos::dlc_flag_index(catalog.type(), entry.title);
+            row.flag = swos::dlc_flag_index(catalog.type(), entry.title, entry.flag);
             rows.push_back(std::move(row));
         }
 
